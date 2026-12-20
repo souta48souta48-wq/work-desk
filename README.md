@@ -12,3 +12,6 @@ iPad・スマホのホーム画面に追加して使う、仕事用ダッシュ�
 
 ## 使い方
 GitHub Pages のアドレスを Safari（Android は Chrome）で開き、共有メニューの「ホーム画面に追加」を選びます。
+
+## Claude版（最新版の控え）
+`claude-version/` に、Claude上で動く最新版（Excel・カレンダー同期、Claudeへの相談、Macアプリ対応）の控えがあります。
