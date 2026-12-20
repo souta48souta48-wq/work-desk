@@ -240,9 +240,9 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 
 <div class="music">
   <div class="disc" aria-hidden="true"></div>
-  <div class="t"><b>YouTube Music</b><span id="plName">作業用プレイリスト</span></div>
+  <div class="t"><b>Apple Music</b><span id="plName">作業用プレイリスト</span></div>
   <button class="ghost" id="setPl" type="button">設定</button>
-  <a id="plLink" href="https://music.youtube.com/" target="_blank" rel="noopener">プレーヤーを開く</a>
+  <a id="plLink" href="https://music.apple.com/" target="_blank" rel="noopener">プレーヤーを開く</a>
 </div>
 
 <div class="dock">
@@ -278,7 +278,7 @@ const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clear
 
 /* ---------- state ---------- */
 const today=dkey(new Date());
-let S={day:today,tasks:[],sessions:[],doneLog:{},events:[],memo:{project:'',status:'進行中',text:''},playlist:{name:'作業用プレイリスト',url:'https://music.youtube.com/'},label:'集中モード'};
+let S={day:today,tasks:[],sessions:[],doneLog:{},events:[],memo:{project:'',status:'進行中',text:''},playlist:{name:'作業用プレイリスト',url:'https://music.apple.com/'},label:'集中モード'};
 let calEvents=null, calState='off';
 let db=null, ref=null, loaded=false;
 const LS='workdesk.v1';
@@ -444,8 +444,8 @@ function renderMemo(){
 }
 const editMemo=()=>ask('進捗メモを更新',[{id:'f_p',label:'案件名',value:S.memo.project},{id:'f_s',label:'状態',value:S.memo.status},{id:'f_x',label:'メモ',type:'textarea',value:S.memo.text}],v=>{S.memo={project:v.f_p,status:v.f_s||'進行中',text:v.f_x};save();renderMemo()});
 $('editMemo').onclick=editMemo;$('dockMemo').onclick=editMemo;
-function renderPl(){$('plName').textContent=S.playlist.name||'作業用プレイリスト';$('plLink').href=/^https:\/\//.test(S.playlist.url)?S.playlist.url:'https://music.youtube.com/'}
-$('setPl').onclick=()=>ask('プレイリストを設定',[{id:'f_n',label:'表示名',value:S.playlist.name},{id:'f_u',label:'YouTube MusicのURL（https://〜）',type:'url',value:S.playlist.url}],v=>{S.playlist={name:v.f_n,url:/^https:\/\//.test(v.f_u)?v.f_u:'https://music.youtube.com/'};save();renderPl()});
+function renderPl(){if(/youtube\.com/.test(S.playlist.url||''))S.playlist.url='https://music.apple.com/';$('plName').textContent=S.playlist.name||'作業用プレイリスト';$('plLink').href=/^https:\/\//.test(S.playlist.url)?S.playlist.url:'https://music.apple.com/'}
+$('setPl').onclick=()=>ask('プレイリストを設定',[{id:'f_n',label:'表示名',value:S.playlist.name},{id:'f_u',label:'Apple Musicのプレイリストの共有リンク（https://music.apple.com/〜）',type:'url',value:S.playlist.url}],v=>{S.playlist={name:v.f_n,url:/^https:\/\//.test(v.f_u)?v.f_u:'https://music.apple.com/'};save();renderPl()});
 
 function renderAll(){renderTasks();renderNext();renderSched();drawTrend();drawDonut();renderStats();renderMemo();renderPl();drawTimer()}
 const ro=new ResizeObserver(drawTrend);ro.observe($('trend'));

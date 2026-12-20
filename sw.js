@@ -1,5 +1,5 @@
 // オフライン対応：アプリ本体を端末に保存しておき、通信がなくても開けるようにする
-const CACHE = 'workdesk-v1';
+const CACHE = 'workdesk-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
