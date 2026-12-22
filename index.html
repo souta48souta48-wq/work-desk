@@ -17,6 +17,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0b0b0c;--panel:#161618;--panel2:#1d1d20;--line:#2a2a2e;--ink:#ececec;--mute:#9a9aa0;--dim:#6c6c72;--acc:#f2f2f2;--warn:#ff8a65}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New","Hiragino Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .num{font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -274,9 +275,9 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"><h3 id="dlgT"></h3><div id="dlgBody"></div><div class="btns"><button class="ghost" value="cancel" type="button" id="dlgCancel">キャンセル</button><button class="primary" value="ok" type="submit">保存</button></div></form></dialog>
 <dialog id="menu"><h3>設定</h3>
-<div class="acct"><div><b>Microsoft（OneDriveのExcel）</b><span class="small" id="msStat">未接続</span></div><button class="ghost" id="msBtn" type="button">ログイン</button></div>
+<div class="acct" id="msRow"><div><b>Microsoft（OneDriveのExcel）</b><span class="small" id="msStat">未接続</span></div><button class="ghost" id="msBtn" type="button">ログイン</button></div>
 <div class="acct"><div><b>Googleカレンダー</b><span class="small" id="gStat">未接続</span></div><button class="ghost" id="gBtn" type="button">ログイン</button></div>
-<div class="acct"><div><b>Excelファイル</b><span class="small" id="xlStat">未選択</span></div><button class="ghost" id="xlFindBtn" type="button">探す</button></div>
+<div class="acct" id="xlRow"><div><b>Excelファイル</b><span class="small" id="xlStat">未選択</span></div><button class="ghost" id="xlFindBtn" type="button">探す</button></div>
 <div id="xlPickBox" hidden><div style="display:flex;gap:8px;margin:8px 0"><input type="text" id="xlQ" value="タスク管理表" aria-label="ファイル名で検索"><button class="ghost" id="xlQBtn" type="button">検索</button></div><ul id="xlList" class="xlList"></ul></div>
 <p class="small" id="cfgNote"></p>
 <div style="display:grid;gap:8px;margin:12px 0">
@@ -284,7 +285,7 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 <label class="ghost" style="min-height:44px;display:flex;align-items:center;justify-content:center;margin:0;color:var(--ink);font-size:13px">バックアップを読み込む<input type="file" id="mImport" accept="application/json,.json" hidden></label>
 <button class="ghost" id="mNotify" type="button" style="min-height:44px">タイマー終了の通知を許可</button>
 </div>
-<p class="small">集中記録・進捗メモ・手入力の予定などは、Microsoftにログインしていれば OneDrive の「アプリ」フォルダに保存され、ほかの端末と共有されます。</p>
+<p class="small" id="msNote">集中記録・進捗メモ・手入力の予定などは、Microsoftにログインしていれば OneDrive の「アプリ」フォルダに保存され、ほかの端末と共有されます。</p>
 <div class="btns"><button class="primary" id="mClose" type="button">閉じる</button></div></dialog>
 <div id="toast" role="status"></div>
 
@@ -487,7 +488,7 @@ function renderTasks(){
   if(SH.state==='on')n.innerHTML=`OneDriveのExcel「${esc(XL.name)}」（Todoシート）と同期中。結果は ○→△→×→空欄 の順に切り替わります。書き込む間はExcelを閉じておいてください。<a href="${esc(SHEET_URL)}" target="_blank" rel="noopener">Excelを開く</a>`;
   else if(SH.state==='wait')n.textContent='OneDriveのExcelを読み込み中…';
   else if(SH.state==='nofile')n.textContent='OneDriveで管理表のExcelが見つかりませんでした。設定の「Excelファイル」から選んでください。';
-  else if(SH.state==='login')n.textContent='Excelと同期するには、右上の「設定」からMicrosoftにログインしてください。今はこの端末のリストを表示しています。';
+  else if(SH.state==='login')n.textContent=CFG.msClientId?'Excelと同期するには、右上の「設定」からMicrosoftにログインしてください。今はこの端末のリストを表示しています。':'この端末のタスクリストです（Excelとは同期しません）。';
   else n.textContent='OneDriveのExcelを読めないため、この端末のリストを表示しています。';
 }
 const NEXT={'':'○','○':'△','△':'×','×':''};
@@ -721,7 +722,8 @@ function chips(){
   $('gStat').textContent=gValid()?'接続中':(G.used?'期限切れ（約1時間ごとに再接続が必要）':'未接続');
   $('gBtn').textContent=gValid()?'切断':'ログイン';
   $('xlStat').textContent=XL.name||'未選択';
-  const miss=[!CFG.msClientId&&'MicrosoftのアプリID',!CFG.googleClientId&&'GoogleのクライアントID'].filter(Boolean);
+  const noMs=!CFG.msClientId;$('xlChip').hidden=noMs;$('msNote').hidden=noMs;for(const id of ['msRow','xlRow'])$(id).hidden=noMs;
+  const miss=[!CFG.googleClientId&&'GoogleのクライアントID'].filter(Boolean);
   $('cfgNote').textContent=miss.length?`config.js に ${miss.join('と')} がまだ入っていません。`:'';
 }
 $('xlChip').onclick=()=>{if(SH.ok){refreshSheet(true);toast('Excelを読み直しています')}else if(!msReady())msLogin();else refreshSheet(true)};
@@ -767,7 +769,7 @@ function notifyDone(min){try{if('Notification' in window&&Notification.permissio
   gTakeRedirect();
   await msInit();
   chips();
-  if(!msReady())$('saveNote').textContent='この端末に保存しています。設定からMicrosoftにログインすると、ほかの端末と共有できます。';
+  if(!msReady())$('saveNote').textContent=CFG.msClientId?'この端末に保存しています。設定からMicrosoftにログインすると、ほかの端末と共有できます。':'データはこの端末に保存しています。別の端末へは「設定」のバックアップで移せます。';
   await Promise.all([startSheet(),remoteLoad(),loadCal()]);
   if(!gValid()&&G.used&&!G.needLogin&&!sessionStorage.getItem('workdesk.gtry')){sessionStorage.setItem('workdesk.gtry','1');gAuth(true);return}
   setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-calAt>10*60*1000)loadCal()},60*1000);
