@@ -81,7 +81,12 @@ ul{list-style:none;margin:0;padding:0}
 .mini{min-width:44px;min-height:32px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);font-size:12px;color:#ddd;padding:0 10px}
 .x{width:32px;height:32px;border:0;background:none;color:var(--dim);border-radius:8px;font-size:18px}
 .x:hover{color:var(--ink);background:var(--panel2)}
-form.add{display:grid;grid-template-columns:minmax(0,1fr) 84px auto;gap:8px;margin-top:10px}
+form.add{display:grid;grid-template-columns:minmax(0,1fr) 70px 64px auto;gap:8px;margin-top:10px}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:16px;min-height:44px}
+.res{width:36px;height:36px;border-radius:9px;border:1.5px solid #77777d;background:none;font-size:17px;padding:0;color:#eee}
+.res.o{background:#e8e8e8;color:#111;border-color:#e8e8e8}.res.t{border-color:#bbb}.res.x{color:var(--warn);border-color:#664}
+.sub{font-size:12px;color:var(--dim);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sheetNote{font-size:12px;color:var(--dim);margin-top:8px}#sheetNote a{color:var(--mute)}
 input[type=text],input[type=number],input[type=time],input[type=url],textarea{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px;min-height:44px;width:100%}
 textarea{resize:vertical;min-height:70px}
 .empty{color:var(--dim);font-size:13px;padding:10px 0}
@@ -116,6 +121,16 @@ textarea{resize:vertical;min-height:70px}
 .dock button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px}
 .note{font-size:12px;color:var(--dim);text-align:center}
 
+#ai textarea{min-height:56px}
+#aiForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+#aiLog{display:grid;gap:10px;margin-bottom:10px;max-height:340px;overflow:auto}
+#aiLog:empty{display:none}
+.msg{padding:10px 14px;border-radius:14px;white-space:pre-wrap;font-size:15px;line-height:1.6}
+.msg.u{background:var(--panel2);border:1px solid var(--line);justify-self:end;max-width:85%}
+.msg.a{background:#0f0f11;border:1px solid var(--line)}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.xlList button{width:100%;text-align:left;min-height:44px;margin-bottom:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:6px 12px;font-size:14px}.xlList small{display:block;color:var(--mute);font-size:12px}
+.acct{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.acct div{flex:1;display:grid}.acct b{font-weight:500}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(460px,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h3{margin:0 0 12px;font-size:17px}
@@ -137,6 +152,8 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
   <div id="clock" class="num">--:--</div>
   <div id="date">&nbsp;</div>
   <div class="sp"></div>
+  <button class="chip" id="xlChip" type="button"><b></b><span>Excel</span></button>
+  <button class="chip" id="calChip" type="button"><b></b><span>Googleカレンダー</span></button>
   <button class="chip" id="wakeChip" type="button"><b></b><span>画面を消さない</span></button>
   <button class="chip" id="menuBtn" type="button">設定</button>
 </header>
@@ -198,9 +215,11 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
     <section class="card" aria-label="今日のタスク">
       <h2>今日のタスク<span class="sp"></span><span class="small" id="taskCount"></span></h2>
       <ul id="tasks"></ul>
+      <div id="sheetNote"></div>
       <form class="add" id="addForm">
         <input type="text" id="newTask" placeholder="タスクを追加" aria-label="タスク名" autocomplete="off">
         <input type="number" id="newMin" min="5" max="240" step="5" value="25" aria-label="所要分">
+        <select id="newImp" aria-label="重要度"><option>高</option><option selected>中</option><option>低</option></select>
         <button class="ghost" type="submit">追加</button>
       </form>
     </section>
@@ -209,7 +228,7 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 
 <div class="row3">
   <section class="card" aria-label="完了タスクの推移">
-    <h2>完了タスクの推移<span class="sp"></span><span>直近7日間</span></h2>
+    <h2>完了タスクの推移<span class="sp"></span><span>直近7日間（結果が○）</span></h2>
     <div class="small"><span class="num" id="weekTotal">0</span> 件</div>
     <svg id="trend" aria-label="直近7日間の完了タスク数"></svg>
   </section>
@@ -255,16 +274,23 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"><h3 id="dlgT"></h3><div id="dlgBody"></div><div class="btns"><button class="ghost" value="cancel" type="button" id="dlgCancel">キャンセル</button><button class="primary" value="ok" type="submit">保存</button></div></form></dialog>
 <dialog id="menu"><h3>設定</h3>
-<p class="small">データはこの端末のブラウザに保存されています。別の端末に移すときや、念のための控えにはバックアップを使ってください。</p>
+<div class="acct"><div><b>Microsoft（OneDriveのExcel）</b><span class="small" id="msStat">未接続</span></div><button class="ghost" id="msBtn" type="button">ログイン</button></div>
+<div class="acct"><div><b>Googleカレンダー</b><span class="small" id="gStat">未接続</span></div><button class="ghost" id="gBtn" type="button">ログイン</button></div>
+<div class="acct"><div><b>Excelファイル</b><span class="small" id="xlStat">未選択</span></div><button class="ghost" id="xlFindBtn" type="button">探す</button></div>
+<div id="xlPickBox" hidden><div style="display:flex;gap:8px;margin:8px 0"><input type="text" id="xlQ" value="タスク管理表" aria-label="ファイル名で検索"><button class="ghost" id="xlQBtn" type="button">検索</button></div><ul id="xlList" class="xlList"></ul></div>
+<p class="small" id="cfgNote"></p>
 <div style="display:grid;gap:8px;margin:12px 0">
 <button class="ghost" id="mExport" type="button" style="min-height:44px">バックアップを保存</button>
 <label class="ghost" style="min-height:44px;display:flex;align-items:center;justify-content:center;margin:0;color:var(--ink);font-size:13px">バックアップを読み込む<input type="file" id="mImport" accept="application/json,.json" hidden></label>
 <button class="ghost" id="mNotify" type="button" style="min-height:44px">タイマー終了の通知を許可</button>
 </div>
-<p class="small">通知は、アプリを開いている間（裏に回した直後を含む）に届きます。完全に閉じている間はタイマーが進まないため通知されません。</p>
+<p class="small">集中記録・進捗メモ・手入力の予定などは、Microsoftにログインしていれば OneDrive の「アプリ」フォルダに保存され、ほかの端末と共有されます。</p>
 <div class="btns"><button class="primary" id="mClose" type="button">閉じる</button></div></dialog>
 <div id="toast" role="status"></div>
 
+<script src="config.js"></script>
+<script src="vendor/jszip-3.10.1.min.js"></script>
+<script src="vendor/msal-browser-3.30.0.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -275,6 +301,8 @@ const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 const WD='日月火水木金土';
 const uid=()=>Math.random().toString(36).slice(2,10);
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),2200)};
+
+const DESK=null;function deskTick(){}function deskDone(){}function deskAsk(){}
 
 /* ---------- state ---------- */
 const today=dkey(new Date());
@@ -290,11 +318,13 @@ function rollDay(){
   S.sessions=S.sessions.filter(s=>s.day>=cut);
   for(const k in S.doneLog)if(k<cut)delete S.doneLog[k];
 }
+if(/youtube\.com/.test(S.playlist?.url||''))S.playlist={name:S.playlist.name,url:'https://music.apple.com/'};
 rollDay();
 let saveT,pending=false;
 function save(){
   try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
-  if(ref&&loaded){pending=true;clearTimeout(saveT);saveT=setTimeout(()=>ref.set(JSON.parse(JSON.stringify(S))).then(()=>{pending=false}).catch(()=>{pending=false;$('saveNote').textContent='クラウドへの保存に失敗しました。この端末には保存されています。'}),600)}
+  S.updated=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+  remoteSave();
 }
 
 /* ---------- clock ---------- */
@@ -325,15 +355,17 @@ function drawTimer(){
   $('tGo').textContent=T.run?'一時停止':(r<T.dur?'再開する':mm+'分集中する');
   $('tLabel').textContent=S.label||'集中モード';
   document.querySelectorAll('.pre').forEach(b=>b.classList.toggle('on',+b.dataset.m*60===T.dur));
-  document.title=T.run?`${m}:${pad(s)} 仕事デスク`:'仕事デスク';
+  if(!DESK)document.title=T.run?`${m}:${pad(s)} 仕事デスク`:'仕事デスク';
+  deskTick(r,m);
 }
 function setDur(min,label,task){if(T.run)return toast('タイマー動作中です');T={dur:min*60,left:min*60,end:0,run:false,task:task||null};if(label){S.label=label;save()}saveT2();drawTimer()}
 function finish(){
   const min=Math.round(T.dur/60);
   S.sessions.push({day:dkey(new Date()),min,label:S.label,at:Date.now()});
-  T={...T,run:false,left:T.dur,end:0};saveT2();save();chime();toast(min+'分の集中が終わりました');renderAll();notify();
+  T={...T,run:false,left:T.dur,end:0};saveT2();save();chime();toast(min+'分の集中が終わりました');renderAll();notifyDone(min);
 }
 $('tGo').onclick=()=>{
+  deskAsk();
   if(T.run){T.left=remaining();T.run=false}else{T.end=Date.now()+T.left*1000;T.run=true;ensureAudio()}
   saveT2();drawTimer();
 };
@@ -370,22 +402,140 @@ $('dlgForm').onsubmit=e=>{e.preventDefault();dlgCb&&dlgCb();$('dlg').close()};
 $('dlgCancel').onclick=()=>$('dlg').close();
 
 /* ---------- tasks ---------- */
-function renderTasks(){
-  const L=S.tasks;
-  $('tasks').innerHTML=L.length?L.map(t=>`<li class="task${t.done?' done':''}" data-id="${esc(t.id)}"><input type="checkbox" ${t.done?'checked':''} aria-label="完了"><span class="t">${esc(t.title)}</span><span class="m num">${esc(t.min)}分</span><button class="mini" data-a="focus" type="button">集中</button><button class="x" data-a="del" type="button" aria-label="削除">×</button></li>`).join(''):'<li class="empty">タスクはまだありません。下の欄から追加できます。</li>';
-  const d=L.filter(t=>t.done).length;$('taskCount').textContent=L.length?`${d} / ${L.length}`:'';
+/* ---- tasks: Excel「Todo」シートと同期（使えないときはこの端末のリスト） ---- */
+/* Excel（OneDrive上の元ファイル）を直接読み書きする。書き込むのは指定セルだけで、書式・数式・他シートはそのまま残す */
+const CFG=window.WORKDESK_CONFIG||{};
+let XL={itemId:null,name:'',sheet:'Todo',etag:null};try{XL={...XL,...JSON.parse(localStorage.getItem('workdesk.xl')||'{}')}}catch(e){}
+const saveXL=()=>{try{localStorage.setItem('workdesk.xl',JSON.stringify({itemId:XL.itemId,name:XL.name}))}catch(e){}};
+let SHEET_URL='https://onedrive.live.com/';const FIRST=5;
+let SH={ok:false,rows:[],state:'wait',busy:false,at:0};
+const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const colOf=r=>r.replace(/\d+/g,'');
+async function xlDownload(){
+  if(!XL.itemId){const f=await xlSearch(CFG.excelSearch||'タスク管理表');if(!f.length){const e=new Error('nofile');e.code='nofile';throw e}xlPick(f[0])}
+  let meta;
+  try{meta=await graph(xlItemUrl()+'?select=id,name,eTag,webUrl,@microsoft.graph.downloadUrl')}
+  catch(e){if(e.status===404||e.status===400){XL.itemId=null;saveXL()}throw e}
+  XL.etag=meta.eTag;XL.name=meta.name;if(meta.webUrl)SHEET_URL=meta.webUrl;
+  const r=await fetch(meta['@microsoft.graph.downloadUrl'],{cache:'no-store'});if(!r.ok)throw new Error('download '+r.status);
+  const zip=await JSZip.loadAsync(await r.arrayBuffer()),P=new DOMParser();
+  const wb=P.parseFromString(await zip.file('xl/workbook.xml').async('string'),'application/xml');
+  const rels=P.parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'),'application/xml');
+  const sh=[...wb.getElementsByTagName('sheet')].find(x=>x.getAttribute('name')===XL.sheet);if(!sh)throw new Error('no sheet');
+  const rid=sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+  let tgt=[...rels.getElementsByTagName('Relationship')].find(x=>x.getAttribute('Id')===rid).getAttribute('Target');
+  const path=tgt.startsWith('/')?tgt.slice(1):'xl/'+tgt;
+  const doc=P.parseFromString(await zip.file(path).async('string'),'application/xml');
+  let sst=[];const sf=zip.file('xl/sharedStrings.xml');
+  if(sf){const sd=P.parseFromString(await sf.async('string'),'application/xml');sst=[...sd.getElementsByTagName('si')].map(tx)}
+  return{zip,wb,doc,path,sst};
 }
-$('tasks').addEventListener('click',e=>{
-  const li=e.target.closest('.task');if(!li)return;const t=S.tasks.find(x=>x.id===li.dataset.id);if(!t)return;
-  const a=e.target.dataset.a;
-  if(a==='del'){S.tasks=S.tasks.filter(x=>x!==t);if(t.done)bump(-1)}
-  else if(a==='focus'){setDur(+t.min||25,t.title,t.id);toast(`「${t.title}」をタイマーにセットしました`);return}
-  else if(e.target.type==='checkbox'){t.done=e.target.checked;bump(t.done?1:-1)}
-  else return;
+function tx(n){return[...n.getElementsByTagName('t')].filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join('')}
+function cellText(c,sst){
+  if(!c)return'';const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0];
+  if(t==='s')return v?(sst[+v.textContent]??''):'';
+  if(t==='inlineStr'){const is=c.getElementsByTagName('is')[0];return is?tx(is):''}
+  return v?v.textContent:'';
+}
+function readRows(X){
+  const out=[];
+  for(const row of X.doc.getElementsByTagName('row')){
+    const rn=+row.getAttribute('r');if(rn<FIRST)continue;
+    const g={};for(const c of row.getElementsByTagName('c'))g[colOf(c.getAttribute('r'))]=c;
+    const a=cellText(g.A,X.sst);if(!/^\d+(\.\d+)?$/.test(a))continue;
+    const t=new Date(Date.UTC(1899,11,30)+Math.floor(+a)*864e5),dk=t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate());
+    const v=k=>cellText(g[k],X.sst).trim();
+    out.push({row:rn,day:dk,no:v('C'),kubun:v('D'),kamoku:v('E'),title:v('F'),mon:v('G'),imp:v('H'),min:v('I'),res:v('J')});
+  }
+  return out;
+}
+function setCell(X,ref,val){
+  const rn=+ref.replace(/\D/g,''),col=colOf(ref);
+  const row=[...X.doc.getElementsByTagName('row')].find(r=>+r.getAttribute('r')===rn);if(!row)throw new Error('row '+rn);
+  let c=[...row.getElementsByTagName('c')].find(x=>x.getAttribute('r')===ref);
+  if(!c){c=X.doc.createElementNS(NS,'c');c.setAttribute('r',ref);const nx=[...row.getElementsByTagName('c')].find(x=>{const k=colOf(x.getAttribute('r'));return k.length>col.length||(k.length===col.length&&k>col)});row.insertBefore(c,nx||null)}
+  if(c.getElementsByTagName('f').length)throw new Error('数式セルには書き込みません');
+  while(c.firstChild)c.removeChild(c.firstChild);c.removeAttribute('t');
+  if(val===''||val==null)return;
+  if(typeof val==='number'){const v=X.doc.createElementNS(NS,'v');v.textContent=String(val);c.appendChild(v);return}
+  c.setAttribute('t','inlineStr');const is=X.doc.createElementNS(NS,'is'),t=X.doc.createElementNS(NS,'t');t.textContent=String(val);if(/^\s|\s$/.test(t.textContent))t.setAttribute('xml:space','preserve');is.appendChild(t);c.appendChild(is);
+}
+async function writeCells(range,values,retry=1){
+  // range: 'Todo!D196:I196' または 'Todo!J195'（1行分）
+  const m0=range.split('!')[1].match(/^([A-Z]+)(\d+)(?::([A-Z]+)\d+)?$/),rn=+m0[2],c0=m0[1].charCodeAt(0);
+  const X=await xlDownload();
+  values[0].forEach((v,i)=>setCell(X,String.fromCharCode(c0+i)+rn,v));
+  const cp=X.wb.getElementsByTagName('calcPr')[0];
+  if(cp)cp.setAttribute('fullCalcOnLoad','1');else{const n=X.wb.createElementNS(NS,'calcPr');n.setAttribute('fullCalcOnLoad','1');const after=X.wb.getElementsByTagName('definedNames')[0]||X.wb.getElementsByTagName('sheets')[0];after.parentNode.insertBefore(n,after.nextSibling)}
+  const S2=new XMLSerializer();
+  X.zip.file(X.path,S2.serializeToString(X.doc));X.zip.file('xl/workbook.xml',S2.serializeToString(X.wb));
+  const blob=await X.zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  try{await graph(xlItemUrl()+'/content',{method:'PUT',body:blob,headers:{'If-Match':XL.etag,'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}})}
+  catch(e){if(e.status===412&&retry>0)return writeCells(range,values,retry-1);throw e}
+  SH.rows=readRows(X);SH.at=Date.now();
+}
+const todayRows=()=>{const t=dkey(new Date());return SH.rows.filter(r=>r.day===t)};
+function curTasks(){
+  if(SH.ok)return todayRows().filter(r=>r.title).map(r=>({id:'r'+r.row,row:r.row,title:r.title,sub:[r.kubun,r.kamoku].filter(Boolean).join('・'),min:+r.min||0,imp:r.imp,res:r.res,done:r.res==='○'}));
+  return S.tasks.map(t=>({...t,res:t.done?'○':''}));
+}
+function renderTasks(){
+  const L=curTasks();
+  $('tasks').innerHTML=L.length?L.map(t=>`<li class="task${t.done?' done':''}" data-id="${esc(t.id)}"><button class="res ${t.res==='○'?'o':t.res==='△'?'t':t.res==='×'?'x':''}" data-a="res" type="button" aria-label="結果を切り替え（いま：${esc(t.res||'未入力')}）">${esc(t.res)}</button><span class="t">${esc(t.title)}${t.sub?`<span class="sub">${esc(t.sub)}${t.imp?'・重要度 '+esc(t.imp):''}</span>`:''}</span><span class="m num">${t.min?esc(t.min)+'分':''}</span><button class="mini" data-a="focus" type="button">集中</button>${SH.ok?'':'<button class="x" data-a="del" type="button" aria-label="削除">×</button>'}</li>`).join(''):'<li class="empty">今日のタスクはまだありません。下の欄から追加できます。</li>';
+  const sc=v=>v==='○'?1:v==='△'?.5:0,d=L.reduce((a,t)=>a+sc(t.res),0);$('taskCount').textContent=L.length?`${d} / ${L.length}`:'';
+  const n=$('sheetNote');
+  if(SH.state==='on')n.innerHTML=`OneDriveのExcel「${esc(XL.name)}」（Todoシート）と同期中。結果は ○→△→×→空欄 の順に切り替わります。書き込む間はExcelを閉じておいてください。<a href="${esc(SHEET_URL)}" target="_blank" rel="noopener">Excelを開く</a>`;
+  else if(SH.state==='wait')n.textContent='OneDriveのExcelを読み込み中…';
+  else if(SH.state==='nofile')n.textContent='OneDriveで管理表のExcelが見つかりませんでした。設定の「Excelファイル」から選んでください。';
+  else if(SH.state==='login')n.textContent='Excelと同期するには、右上の「設定」からMicrosoftにログインしてください。今はこの端末のリストを表示しています。';
+  else n.textContent='OneDriveのExcelを読めないため、この端末のリストを表示しています。';
+}
+const NEXT={'':'○','○':'△','△':'×','×':''};
+$('tasks').addEventListener('click',async e=>{
+  const btn=e.target.closest('button');const li=e.target.closest('.task');if(!li||!btn)return;
+  const t=curTasks().find(x=>x.id===li.dataset.id);if(!t)return;const a=btn.dataset.a;
+  if(a==='focus'){setDur(+t.min||25,t.title,t.id);toast(`「${t.title}」をタイマーにセットしました`);return}
+  if(SH.ok){
+    if(a!=='res'||SH.busy)return;
+    const r=SH.rows.find(x=>x.row===t.row),old=r.res,nv=NEXT[old]??'○';
+    r.res=nv;renderAll();SH.busy=true;
+    try{await writeCells('Todo!J'+t.row,[[nv]]);save();toast(nv?`結果を「${nv}」にしました`:'結果を空欄に戻しました')}
+    catch(err){r.res=old;renderAll();toast('Excelに書き込めませんでした')}
+    SH.busy=false;return;
+  }
+  const lt=S.tasks.find(x=>x.id===t.id);if(!lt)return;
+  if(a==='del'){S.tasks=S.tasks.filter(x=>x!==lt);if(lt.done)bump(-1)}
+  else if(a==='res'){lt.done=!lt.done;bump(lt.done?1:-1)}
   save();renderAll();
 });
 function bump(n){const k=dkey(new Date());S.doneLog[k]=Math.max(0,(S.doneLog[k]||0)+n)}
-$('addForm').onsubmit=e=>{e.preventDefault();const t=$('newTask').value.trim();if(!t)return;S.tasks.push({id:uid(),title:t,min:+$('newMin').value||25,done:false});$('newTask').value='';save();renderAll()};
+async function addTask(t,min,imp){
+  if(SH.ok){
+    if(SH.busy){toast('書き込み中です。少し待ってください');return false}
+    const slot=todayRows().find(r=>!r.title);
+    if(!slot){toast('今日の行（10行）が埋まっています。Excelで行を空けてください');return false}
+    slot.title=t;slot.kubun='追加';slot.imp=imp;slot.min=String(min);renderAll();SH.busy=true;
+    try{await writeCells(`Todo!D${slot.row}:I${slot.row}`,[['追加','',t,'',imp,min]]);toast('Excelに追加しました');SH.busy=false;save();return true}
+    catch(err){slot.title='';slot.kubun='';slot.imp='';slot.min='';SH.busy=false;renderAll();toast('Excelに書き込めませんでした');return false}
+  }
+  S.tasks.push({id:uid(),title:t,min,done:false});save();renderAll();return true;
+}
+$('addForm').onsubmit=async e=>{
+  e.preventDefault();const t=$('newTask').value.trim();if(!t)return;
+  $('newTask').value='';if(!await addTask(t,+$('newMin').value||25,$('newImp').value))$('newTask').value=t;
+};
+async function refreshSheet(force){
+  if(SH.busy||(!force&&Date.now()-SH.at<2*60*1000))return;
+  SH.busy=true;
+  try{const X=await xlDownload();SH.rows=readRows(X);SH.ok=true;SH.state='on';SH.at=Date.now();SH.busy=false;chips();renderAll()}
+  catch(e){SH.busy=false;if(e?.code==='login'){SH.state='login';SH.ok=false}else if(e?.code==='nofile'){SH.state='nofile';SH.ok=false}else if(!SH.ok)SH.state='off';chips();renderAll()}
+}
+async function startSheet(){
+  if(!msReady()||typeof JSZip==='undefined'){SH.state=msReady()?'off':'login';chips();renderAll();return}
+  await refreshSheet(true);
+  setInterval(()=>{if(document.visibilityState==='visible')refreshSheet(false)},5*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshSheet(false)});
+}
 $('dockTask').onclick=()=>{$('newTask').focus();$('newTask').scrollIntoView({block:'center'})};
 
 /* ---------- events ---------- */
@@ -401,7 +551,7 @@ function renderNext(){
   $('nextT').innerHTML=`<span class="num">${hm(nx.start)}</span><span>${esc(nx.title)}</span>`;
   const mins=Math.round((nx.start-now)/6e4);
   $('nextMeta').innerHTML=(nx.where?`<span>${esc(nx.where)}</span>`:'')+`<span class="pill">${mins>0?`開始まで ${mins}分`:'開催中'}</span>`+(nx.link?`<a class="pill" href="${esc(nx.link)}" target="_blank" rel="noopener">カレンダーで開く</a>`:'');
-  const open=S.tasks.filter(t=>!t.done&&(+t.min||0)<=mins).sort((a,b)=>b.min-a.min)[0];
+  const open=curTasks().filter(t=>!t.done&&(+t.min||0)>0&&(+t.min||0)<=mins).sort((a,b)=>b.min-a.min)[0];
   $('nextCan').innerHTML=mins>0?(open?`今できること・${esc(open.title)}（${esc(open.min)}分）`:`次の予定まで ${mins}分あります。`):'予定の時間です。';
 }
 function renderSched(){
@@ -413,9 +563,10 @@ const addEvent=()=>ask('予定を追加',[{id:'f_t',label:'予定名',value:''},
 $('addEv').onclick=addEvent;$('dockEv').onclick=addEvent;
 
 /* ---------- charts ---------- */
+function doneOn(k){if(SH.ok)return SH.rows.filter(r=>r.day===k&&r.title&&r.res==='○').length;return S.doneLog[k]||0}
 function drawTrend(){
   const svg=$('trend'),w=svg.clientWidth||300,h=120,days=[];
-  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push({k:dkey(d),l:(d.getMonth()+1)+'/'+d.getDate(),v:S.doneLog[dkey(d)]||0})}
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push({k:dkey(d),l:(d.getMonth()+1)+'/'+d.getDate(),v:doneOn(dkey(d))})}
   const mx=Math.max(3,...days.map(d=>d.v)),px=i=>14+i*(w-28)/6,py=v=>h-26-(v/mx)*(h-46);
   const pts=days.map((d,i)=>[px(i),py(d.v)]),line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
@@ -427,7 +578,7 @@ function drawTrend(){
 function drawDonut(){
   const t=dkey(new Date()),focus=S.sessions.filter(s=>s.day===t).reduce((a,s)=>a+s.min,0);
   const meet=todaysEvents().filter(e=>!e.allDay).reduce((a,e)=>a+Math.max(0,(e.end-e.start)/6e4),0);
-  const plan=S.tasks.filter(x=>!x.done).reduce((a,x)=>a+(+x.min||0),0);
+  const plan=curTasks().filter(x=>!x.done).reduce((a,x)=>a+(+x.min||0),0);
   const parts=[['集中した時間',focus,'#f2f2f2'],['予定・会議',meet,'#8d8d93'],['残りのタスク',plan,'#45454a']];
   const tot=parts.reduce((a,p)=>a+p[1],0);let off=0;const R=40,CC=2*Math.PI*R;
   $('donut').innerHTML=`<circle cx="50" cy="50" r="${R}" fill="none" stroke="#26262a" stroke-width="12"/>`+(tot?parts.filter(p=>p[1]).map(p=>{const l=p[1]/tot*CC,s=`<circle cx="50" cy="50" r="${R}" fill="none" stroke="${p[2]}" stroke-width="12" stroke-dasharray="${l} ${CC-l}" stroke-dashoffset="${-off}" transform="rotate(-90 50 50)"/>`;off+=l;return s}).join(''):'')+`<text x="50" y="55" text-anchor="middle" fill="#ececec" font-size="15" font-family="Inter">${(tot/60).toFixed(1)}h</text>`;
@@ -436,7 +587,7 @@ function drawDonut(){
 }
 function renderStats(){
   const t=dkey(new Date()),ss=S.sessions.filter(s=>s.day===t);
-  $('sMin').textContent=ss.reduce((a,s)=>a+s.min,0)+'分';$('sCnt').textContent=ss.length+'回';$('sDone').textContent=(S.doneLog[t]||0)+'件';
+  $('sMin').textContent=ss.reduce((a,s)=>a+s.min,0)+'分';$('sCnt').textContent=ss.length+'回';$('sDone').textContent=doneOn(t)+'件';
 }
 function renderMemo(){
   const m=S.memo;
@@ -451,16 +602,149 @@ function renderAll(){renderTasks();renderNext();renderSched();drawTrend();drawDo
 const ro=new ResizeObserver(drawTrend);ro.observe($('trend'));
 renderAll();tick();setInterval(tick,1000*15);setInterval(drawTimer,500);
 
-/* ---------- screen wake lock ---------- */
+/* ---------- 単独アプリ：Microsoft（OneDrive）と Google カレンダーに直接つなぐ ---------- */
+const APP_URL=CFG.appUrl||(location.origin+location.pathname.replace(/index\.html$/,''));
+const MS_SCOPES=['Files.ReadWrite','User.Read'];
+let MS=null,msAcct=null;
+const msReady=()=>!!(MS&&msAcct);
+function loginErr(){return Object.assign(new Error('login'),{code:'login'})}
+async function msInit(){
+  if(!CFG.msClientId||!window.msal)return;
+  try{
+    MS=new msal.PublicClientApplication({auth:{clientId:CFG.msClientId,authority:'https://login.microsoftonline.com/consumers',redirectUri:APP_URL,navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage'}});
+    await MS.initialize();
+    const r=await MS.handleRedirectPromise();
+    if(r?.account)MS.setActiveAccount(r.account);
+    msAcct=MS.getActiveAccount()||MS.getAllAccounts()[0]||null;
+    if(msAcct)MS.setActiveAccount(msAcct);
+  }catch(e){console.warn(e)}
+}
+async function msToken(){
+  if(!msReady())throw loginErr();
+  try{return(await MS.acquireTokenSilent({scopes:MS_SCOPES,account:msAcct})).accessToken}
+  catch(e){throw loginErr()}
+}
+function msLogin(){if(!MS)return toast('MicrosoftのアプリIDが未設定です（config.js）');MS.loginRedirect({scopes:MS_SCOPES,prompt:'select_account'})}
+async function graph(path,opt={}){
+  const tok=await msToken();
+  const r=await fetch(path.startsWith('http')?path:'https://graph.microsoft.com/v1.0'+path,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+tok}});
+  if(r.status===401){msAcct=null;throw loginErr()}
+  if(!r.ok){const e=new Error('graph '+r.status);e.status=r.status;throw e}
+  const ct=r.headers.get('content-type')||'';return ct.includes('json')?r.json():r;
+}
+const encPath=p=>p.split('/').map(encodeURIComponent).join('/');
+function xlItemUrl(){return '/me/drive/items/'+encodeURIComponent(XL.itemId)}
+async function xlSearch(q){
+  const r=await graph(`/me/drive/root/search(q='${encodeURIComponent(q.replace(/'/g,"''"))}')?select=id,name,parentReference,file,lastModifiedDateTime&top=50`);
+  return(r.value||[]).filter(x=>x.file&&/\.xlsx$/i.test(x.name)).sort((a,b)=>(b.name.includes('予備試験')-a.name.includes('予備試験'))||(b.lastModifiedDateTime>a.lastModifiedDateTime?1:-1));
+}
+function xlPick(f){XL.itemId=f.id;XL.name=f.name;saveXL()}
+
+/* ---- 集中記録・メモなどを OneDrive のアプリ用フォルダに保存して端末間で共有 ---- */
+const DATA_URL='/me/drive/special/approot:/workdesk-data.json:';
+let syncT=null,syncing=false,remoteLoaded=false;
+function remoteSave(){
+  if(!msReady()||!remoteLoaded)return;
+  clearTimeout(syncT);syncT=setTimeout(async()=>{
+    if(syncing){remoteSave();return}syncing=true;
+    try{S.updated=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+      await graph(DATA_URL+'/content',{method:'PUT',body:JSON.stringify(S),headers:{'Content-Type':'application/json'}});
+      $('saveNote').textContent='OneDriveに保存し、ほかの端末と共有しています。';}
+    catch(e){$('saveNote').textContent='OneDriveに保存できませんでした。この端末には保存されています。'}
+    syncing=false;
+  },2500);
+}
+async function remoteLoad(){
+  if(!msReady())return;
+  try{
+    const meta=await graph(DATA_URL+'?select=@microsoft.graph.downloadUrl');
+    const r=await fetch(meta['@microsoft.graph.downloadUrl'],{cache:'no-store'});
+    const v=await r.json();
+    if(v&&typeof v==='object'&&(v.updated||0)>(S.updated||0)){S={...S,...v};rollDay();renderAll()}
+    remoteLoaded=true;
+    if((S.updated||0)>(v?.updated||0))remoteSave();
+  }catch(e){
+    if(e.status===404){remoteLoaded=true;remoteSave()}
+    else if(e.code==='login'){chips()}
+  }
+  if(remoteLoaded)$('saveNote').textContent='OneDriveに保存し、ほかの端末と共有しています。';
+}
+
+/* ---- Google カレンダー（ログインはリダイレクト方式。トークンは約1時間有効） ---- */
+const GK='workdesk.g';
+let G={};try{G=JSON.parse(localStorage.getItem(GK)||'{}')}catch(e){}
+const saveG=()=>{try{localStorage.setItem(GK,JSON.stringify(G))}catch(e){}};
+function gTakeRedirect(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('state')!=='workdesk-g')return;
+  if(h.get('access_token')){G={token:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000-60000,used:true};saveG()}
+  else if(h.get('error')){G.token=null;G.needLogin=true;saveG()}
+  history.replaceState(null,'',location.pathname+location.search);
+}
+function gAuth(silent){
+  if(!CFG.googleClientId)return toast('GoogleのクライアントIDが未設定です（config.js）');
+  const p=new URLSearchParams({client_id:CFG.googleClientId,redirect_uri:APP_URL,response_type:'token',scope:'https://www.googleapis.com/auth/calendar.readonly',include_granted_scopes:'true',state:'workdesk-g'});
+  if(silent)p.set('prompt','none');
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p;
+}
+const gValid=()=>G.token&&Date.now()<G.exp;
+function parseCal(payload){
+  const list=(payload&&(payload.items||payload.events))||[],out=[];
+  for(const e of list){
+    if(e.status==='cancelled')continue;
+    const st=e.start||{},en=e.end||{};
+    if(st.dateTime){out.push({title:String(e.summary||'（無題）'),start:new Date(st.dateTime),end:new Date(en.dateTime||st.dateTime),where:String(e.location||(e.hangoutLink?'オンライン':'')),link:/^https:\/\//.test(e.htmlLink||'')?e.htmlLink:''})}
+    else if(st.date){const [y,m,d]=st.date.split('-').map(Number);const s=new Date(y,m-1,d);out.push({title:String(e.summary||'（無題）'),start:s,end:new Date(s.getTime()+864e5),allDay:true,where:''})}
+  }
+  return out;
+}
+let calAt=0;
+async function loadCal(){
+  if(!gValid())return;
+  const a=new Date();a.setHours(0,0,0,0);const b=new Date(a);b.setDate(b.getDate()+1);
+  const q=new URLSearchParams({timeMin:a.toISOString(),timeMax:b.toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'50'});
+  try{
+    const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+q,{headers:{Authorization:'Bearer '+G.token}});
+    if(r.status===401){G.token=null;saveG();chips();return}
+    if(!r.ok)throw new Error('cal '+r.status);
+    calEvents=parseCal(await r.json());calAt=Date.now();chips();renderAll();
+  }catch(e){chips()}
+}
+
+/* ---- 状態表示 ---- */
+function setChip(id,state,txt){const c=$(id);c.classList.toggle('on',state==='on');c.querySelector('span').textContent=txt}
+function chips(){
+  setChip('xlChip',SH.ok?'on':'off',SH.ok?'Excel同期中':(msReady()?'Excel接続中…':'Excel未接続'));
+  setChip('calChip',gValid()?'on':'off',gValid()?'カレンダー連携中':(G.used?'カレンダー再接続':'カレンダー未接続'));
+  $('msStat').textContent=msReady()?(msAcct.username||'ログイン中'):'未接続';
+  $('msBtn').textContent=msReady()?'ログアウト':'ログイン';
+  $('gStat').textContent=gValid()?'接続中':(G.used?'期限切れ（約1時間ごとに再接続が必要）':'未接続');
+  $('gBtn').textContent=gValid()?'切断':'ログイン';
+  $('xlStat').textContent=XL.name||'未選択';
+  const miss=[!CFG.msClientId&&'MicrosoftのアプリID',!CFG.googleClientId&&'GoogleのクライアントID'].filter(Boolean);
+  $('cfgNote').textContent=miss.length?`config.js に ${miss.join('と')} がまだ入っていません。`:'';
+}
+$('xlChip').onclick=()=>{if(SH.ok){refreshSheet(true);toast('Excelを読み直しています')}else if(!msReady())msLogin();else refreshSheet(true)};
+$('calChip').onclick=()=>{if(gValid()){loadCal();toast('予定を読み直しました')}else gAuth(false)};
+$('msBtn').onclick=()=>{if(msReady()){const a=msAcct;msAcct=null;MS.logoutRedirect({account:a,postLogoutRedirectUri:APP_URL})}else msLogin()};
+$('gBtn').onclick=()=>{if(gValid()){G={};saveG();calEvents=null;chips();renderAll()}else gAuth(false)};
+
+$('xlFindBtn').onclick=()=>{if(!msReady())return toast('先にMicrosoftにログインしてください');$('xlPickBox').hidden=false;$('xlQBtn').click()};
+$('xlQBtn').onclick=async()=>{
+  const L=$('xlList');L.textContent='検索中…';
+  try{const f=await xlSearch($('xlQ').value.trim()||'xlsx');L.innerHTML='';
+    if(!f.length){L.textContent='見つかりませんでした。';return}
+    f.slice(0,15).forEach(x=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=x.name;const sm=document.createElement('small');sm.textContent=(x.parentReference?.path||'').replace(/^\/drive\/root:?/,'')||'/';b.appendChild(sm);b.onclick=()=>{xlPick(x);$('xlPickBox').hidden=true;chips();SH.ok=false;SH.state='wait';renderAll();refreshSheet(true);toast('このファイルと同期します')};li.appendChild(b);L.appendChild(li)});
+  }catch(e){L.textContent='検索できませんでした。'}
+};
+/* ---- 画面を消さない ---- */
 let wl=null,wantWake=false;
 async function lock(){try{if(!('wakeLock' in navigator))return toast('この端末は画面の常時点灯に対応していません');wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null;wakeUI()});wakeUI()}catch(e){wantWake=false;wakeUI();toast('画面の常時点灯を有効にできませんでした')}}
 function wakeUI(){$('wakeChip').classList.toggle('on',!!wl)}
 $('wakeChip').onclick=async()=>{if(wl){wantWake=false;await wl.release();wl=null;wakeUI();toast('画面の常時点灯をオフにしました')}else{wantWake=true;await lock();if(wl)toast('表示中は画面が消えません')}};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(wantWake&&!wl)lock();tick();drawTimer()}});
 
-function notify(){try{if('Notification' in window&&Notification.permission==='granted'&&document.visibilityState!=='visible'&&navigator.serviceWorker){navigator.serviceWorker.ready.then(r=>r.showNotification('仕事デスク',{body:'集中時間が終わりました',icon:'icons/icon-192.png'}))}}catch(e){}}
-/* ---------- settings / backup ---------- */
-$('menuBtn').onclick=()=>$('menu').showModal();
+/* ---- 設定・バックアップ・通知 ---- */
+$('menuBtn').onclick=()=>{chips();$('menu').showModal()};
 $('mClose').onclick=()=>$('menu').close();
 $('mExport').onclick=()=>{
   const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),a=document.createElement('a');
@@ -468,7 +752,7 @@ $('mExport').onclick=()=>{
 };
 $('mImport').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const v=JSON.parse(await f.text());if(!v||!Array.isArray(v.tasks))throw 0;S={...S,...v};rollDay();save();renderAll();$('menu').close();toast('バックアップを読み込みました')}
+  try{const v=JSON.parse(await f.text());if(!v||!Array.isArray(v.sessions))throw 0;S={...S,...v};rollDay();save();renderAll();$('menu').close();toast('バックアップを読み込みました')}
   catch(err){toast('読み込めないファイルです')}
   e.target.value='';
 };
@@ -476,10 +760,20 @@ $('mNotify').onclick=async()=>{
   if(!('Notification' in window))return toast('この端末は通知に対応していません（iPhone・iPadはホーム画面に追加すると使えます）');
   const r=await Notification.requestPermission();toast(r==='granted'?'タイマー終了を通知します':'通知は許可されませんでした');
 };
-$('saveNote').textContent='データはこの端末に保存されます。機種変更や別端末へは「設定」のバックアップで移せます。';
+function notifyDone(min){try{if('Notification' in window&&Notification.permission==='granted'&&document.visibilityState!=='visible'&&navigator.serviceWorker){navigator.serviceWorker.ready.then(r=>r.showNotification('仕事デスク',{body:min+'分の集中が終わりました',icon:'icons/icon-192.png'}))}}catch(e){}}
 
-/* ---------- offline ---------- */
-if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+/* ---- 起動 ---- */
+(async()=>{
+  gTakeRedirect();
+  await msInit();
+  chips();
+  if(!msReady())$('saveNote').textContent='この端末に保存しています。設定からMicrosoftにログインすると、ほかの端末と共有できます。';
+  await Promise.all([startSheet(),remoteLoad(),loadCal()]);
+  if(!gValid()&&G.used&&!G.needLogin&&!sessionStorage.getItem('workdesk.gtry')){sessionStorage.setItem('workdesk.gtry','1');gAuth(true);return}
+  setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-calAt>10*60*1000)loadCal()},60*1000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(wantWake&&!wl)lock();if(Date.now()-calAt>10*60*1000)loadCal();remoteLoad()}});
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
 </body>

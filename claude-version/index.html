@@ -447,9 +447,9 @@ $('dlgCancel').onclick=()=>$('dlg').close();
 /* ---------- tasks ---------- */
 /* ---- tasks: Excel「Todo」シートと同期（使えないときはこの端末のリスト） ---- */
 /* Excel（OneDrive上の元ファイル）を直接読み書きする。書き込むのは指定セルだけで、書式・数式・他シートはそのまま残す */
-const XL={driveId:'EEA8EE07563AFCBB',itemId:'EEA8EE07563AFCBB!s1c2a7d0488364605946f0588d36c045b',sheet:'Todo'};
+const XL={driveId:'（OneDriveのドライブID）',itemId:'（OneDriveのファイルID）',sheet:'Todo'};
 XL.uri='file:///'+XL.driveId+'/'+XL.itemId;
-const SHEET_URL='https://onedrive.live.com?cid=EEA8EE07563AFCBB&id=EEA8EE07563AFCBB!sfac253e2994e4ba88978970860898df7',FIRST=5;
+const SHEET_URL='https://onedrive.live.com/',FIRST=5;
 let SH={ok:false,rows:[],state:'wait',busy:false,at:0};
 const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const colOf=r=>r.replace(/\d+/g,'');
