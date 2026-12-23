@@ -488,7 +488,7 @@ function renderTasks(){
   if(SH.state==='on')n.innerHTML=`OneDriveのExcel「${esc(XL.name)}」（Todoシート）と同期中。結果は ○→△→×→空欄 の順に切り替わります。書き込む間はExcelを閉じておいてください。<a href="${esc(SHEET_URL)}" target="_blank" rel="noopener">Excelを開く</a>`;
   else if(SH.state==='wait')n.textContent='OneDriveのExcelを読み込み中…';
   else if(SH.state==='nofile')n.textContent='OneDriveで管理表のExcelが見つかりませんでした。設定の「Excelファイル」から選んでください。';
-  else if(SH.state==='login')n.textContent=CFG.msClientId?'Excelと同期するには、右上の「設定」からMicrosoftにログインしてください。今はこの端末のリストを表示しています。':'この端末のタスクリストです（Excelとは同期しません）。';
+  else if(SH.state==='login')if(CFG.msClientId)n.textContent='Excelと同期するには、右上の「設定」からMicrosoftにログインしてください。今はこの端末のリストを表示しています。';else n.innerHTML='この端末だけのメモ用リストです。Excelと同期したタスクは <a href="https://claude.ai/artifact/GcVRAHGyQV7rxrqhWUs3FX" target="_blank" rel="noopener">Claude版の仕事デスク</a> で見られます。';
   else n.textContent='OneDriveのExcelを読めないため、この端末のリストを表示しています。';
 }
 const NEXT={'':'○','○':'△','△':'×','×':''};
