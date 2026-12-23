@@ -155,6 +155,7 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
   <div class="sp"></div>
   <button class="chip" id="xlChip" type="button"><b></b><span>Excel</span></button>
   <button class="chip" id="calChip" type="button"><b></b><span>Googleカレンダー</span></button>
+  <button class="chip" id="syncChip" type="button"><b></b><span>同期</span></button>
   <button class="chip" id="wakeChip" type="button"><b></b><span>画面を消さない</span></button>
   <button class="chip" id="menuBtn" type="button">設定</button>
 </header>
@@ -276,7 +277,7 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 <dialog id="dlg"><form method="dialog" id="dlgForm"><h3 id="dlgT"></h3><div id="dlgBody"></div><div class="btns"><button class="ghost" value="cancel" type="button" id="dlgCancel">キャンセル</button><button class="primary" value="ok" type="submit">保存</button></div></form></dialog>
 <dialog id="menu"><h3>設定</h3>
 <div class="acct" id="msRow"><div><b>Microsoft（OneDriveのExcel）</b><span class="small" id="msStat">未接続</span></div><button class="ghost" id="msBtn" type="button">ログイン</button></div>
-<div class="acct"><div><b>Googleカレンダー</b><span class="small" id="gStat">未接続</span></div><button class="ghost" id="gBtn" type="button">ログイン</button></div>
+<div class="acct"><div><b>Google（カレンダー・端末間の同期）</b><span class="small" id="gStat">未接続</span></div><button class="ghost" id="gBtn" type="button">ログイン</button></div>
 <div class="acct" id="xlRow"><div><b>Excelファイル</b><span class="small" id="xlStat">未選択</span></div><button class="ghost" id="xlFindBtn" type="button">探す</button></div>
 <div id="xlPickBox" hidden><div style="display:flex;gap:8px;margin:8px 0"><input type="text" id="xlQ" value="タスク管理表" aria-label="ファイル名で検索"><button class="ghost" id="xlQBtn" type="button">検索</button></div><ul id="xlList" class="xlList"></ul></div>
 <p class="small" id="cfgNote"></p>
@@ -285,7 +286,7 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 <label class="ghost" style="min-height:44px;display:flex;align-items:center;justify-content:center;margin:0;color:var(--ink);font-size:13px">バックアップを読み込む<input type="file" id="mImport" accept="application/json,.json" hidden></label>
 <button class="ghost" id="mNotify" type="button" style="min-height:44px">タイマー終了の通知を許可</button>
 </div>
-<p class="small" id="msNote">集中記録・進捗メモ・手入力の予定などは、Microsoftにログインしていれば OneDrive の「アプリ」フォルダに保存され、ほかの端末と共有されます。</p>
+<p class="small" id="msNote">タスク・集中記録・進捗メモ・手入力の予定は、Googleにログインしていれば Googleドライブのこのアプリ専用の領域（ドライブの一覧には表示されません）に保存され、Mac・iPhone・iPadで同期されます。</p>
 <div class="btns"><button class="primary" id="mClose" type="button">閉じる</button></div></dialog>
 <div id="toast" role="status"></div>
 
@@ -505,10 +506,11 @@ $('tasks').addEventListener('click',async e=>{
     SH.busy=false;return;
   }
   const lt=S.tasks.find(x=>x.id===t.id);if(!lt)return;
-  if(a==='del'){S.tasks=S.tasks.filter(x=>x!==lt);if(lt.done)bump(-1)}
-  else if(a==='res'){lt.done=!lt.done;bump(lt.done?1:-1)}
+  if(a==='del'){S.tasks=S.tasks.filter(x=>x!==lt);tomb(lt.id);if(lt.done)bump(-1)}
+  else if(a==='res'){lt.done=!lt.done;lt.upd=Date.now();bump(lt.done?1:-1)}
   save();renderAll();
 });
+function tomb(id){S.deleted=S.deleted||{};S.deleted[id]=Date.now()}
 function bump(n){const k=dkey(new Date());S.doneLog[k]=Math.max(0,(S.doneLog[k]||0)+n)}
 async function addTask(t,min,imp){
   if(SH.ok){
@@ -519,7 +521,7 @@ async function addTask(t,min,imp){
     try{await writeCells(`Todo!D${slot.row}:I${slot.row}`,[['追加','',t,'',imp,min]]);toast('Excelに追加しました');SH.busy=false;save();return true}
     catch(err){slot.title='';slot.kubun='';slot.imp='';slot.min='';SH.busy=false;renderAll();toast('Excelに書き込めませんでした');return false}
   }
-  S.tasks.push({id:uid(),title:t,min,done:false});save();renderAll();return true;
+  S.tasks.push({id:uid(),title:t,min,done:false,upd:Date.now()});save();renderAll();return true;
 }
 $('addForm').onsubmit=async e=>{
   e.preventDefault();const t=$('newTask').value.trim();if(!t)return;
@@ -559,8 +561,8 @@ function renderSched(){
   const now=new Date(),ev=todaysEvents();
   $('sched').innerHTML=ev.length?ev.map(e=>`<li class="${e.end<now?'past':(e.start<=now?'now':'')}"><span class="num">${e.allDay?'終日':hm(e.start)}</span><span>${esc(e.title)}${e.manual?` <button class="x" data-del="${esc(e.id)}" type="button" aria-label="削除" style="width:24px;height:24px;font-size:15px">×</button>`:''}</span></li>`).join(''):'<li class="empty" style="display:block">今日の予定はありません。</li>';
 }
-$('sched').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;S.events=S.events.filter(x=>x.id!==id);save();renderAll()});
-const addEvent=()=>ask('予定を追加',[{id:'f_t',label:'予定名',value:''},{id:'f_time',label:'開始時刻',type:'time',value:hm(new Date(Math.ceil(Date.now()/18e5)*18e5))},{id:'f_min',label:'所要時間（分）',type:'number',value:'30'},{id:'f_w',label:'場所（任意）',value:''}],v=>{if(!v.f_t||!v.f_time)return;S.events.push({id:uid(),day:dkey(new Date()),title:v.f_t,time:v.f_time,min:+v.f_min||30,where:v.f_w});save();renderAll()});
+$('sched').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;S.events=S.events.filter(x=>x.id!==id);tomb(id);save();renderAll()});
+const addEvent=()=>ask('予定を追加',[{id:'f_t',label:'予定名',value:''},{id:'f_time',label:'開始時刻',type:'time',value:hm(new Date(Math.ceil(Date.now()/18e5)*18e5))},{id:'f_min',label:'所要時間（分）',type:'number',value:'30'},{id:'f_w',label:'場所（任意）',value:''}],v=>{if(!v.f_t||!v.f_time)return;S.events.push({upd:Date.now(),id:uid(),day:dkey(new Date()),title:v.f_t,time:v.f_time,min:+v.f_min||30,where:v.f_w});save();renderAll()});
 $('addEv').onclick=addEvent;$('dockEv').onclick=addEvent;
 
 /* ---------- charts ---------- */
@@ -594,7 +596,7 @@ function renderMemo(){
   const m=S.memo;
   $('memoView').innerHTML=m.project||m.text?`<b>${esc(m.project||'無題')}<span class="st">${esc(m.status||'進行中')}</span></b><div class="small">${esc(m.text).replace(/\n/g,'<br>')}</div>`:'<div class="empty">取り組み中の案件と進み具合をメモしておけます。「更新」から入力してください。</div>';
 }
-const editMemo=()=>ask('進捗メモを更新',[{id:'f_p',label:'案件名',value:S.memo.project},{id:'f_s',label:'状態',value:S.memo.status},{id:'f_x',label:'メモ',type:'textarea',value:S.memo.text}],v=>{S.memo={project:v.f_p,status:v.f_s||'進行中',text:v.f_x};save();renderMemo()});
+const editMemo=()=>ask('進捗メモを更新',[{id:'f_p',label:'案件名',value:S.memo.project},{id:'f_s',label:'状態',value:S.memo.status},{id:'f_x',label:'メモ',type:'textarea',value:S.memo.text}],v=>{S.memo={project:v.f_p,status:v.f_s||'進行中',text:v.f_x,upd:Date.now()};save();renderMemo()});
 $('editMemo').onclick=editMemo;$('dockMemo').onclick=editMemo;
 function renderPl(){if(/youtube\.com/.test(S.playlist.url||''))S.playlist.url='https://music.apple.com/';$('plName').textContent=S.playlist.name||'作業用プレイリスト';$('plLink').href=/^https:\/\//.test(S.playlist.url)?S.playlist.url:'https://music.apple.com/'}
 $('setPl').onclick=()=>ask('プレイリストを設定',[{id:'f_n',label:'表示名',value:S.playlist.name},{id:'f_u',label:'Apple Musicのプレイリストの共有リンク（https://music.apple.com/〜）',type:'url',value:S.playlist.url}],v=>{S.playlist={name:v.f_n,url:/^https:\/\//.test(v.f_u)?v.f_u:'https://music.apple.com/'};save();renderPl()});
@@ -641,35 +643,63 @@ async function xlSearch(q){
 }
 function xlPick(f){XL.itemId=f.id;XL.name=f.name;saveXL()}
 
-/* ---- 集中記録・メモなどを OneDrive のアプリ用フォルダに保存して端末間で共有 ---- */
-const DATA_URL='/me/drive/special/approot:/workdesk-data.json:';
-let syncT=null,syncing=false,remoteLoaded=false;
-function remoteSave(){
-  if(!msReady()||!remoteLoaded)return;
-  clearTimeout(syncT);syncT=setTimeout(async()=>{
-    if(syncing){remoteSave();return}syncing=true;
-    try{S.updated=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
-      await graph(DATA_URL+'/content',{method:'PUT',body:JSON.stringify(S),headers:{'Content-Type':'application/json'}});
-      $('saveNote').textContent='OneDriveに保存し、ほかの端末と共有しています。';}
-    catch(e){$('saveNote').textContent='OneDriveに保存できませんでした。この端末には保存されています。'}
-    syncing=false;
-  },2500);
+/* ---- タスク・集中記録・メモなどを Google ドライブのアプリ専用領域（非表示）に保存して端末間で同期 ---- */
+const GD='https://www.googleapis.com/drive/v3',GU='https://www.googleapis.com/upload/drive/v3',GFILE='workdesk-data.json';
+let gFileId=null,syncT=null,syncing=false,remoteLoaded=false,syncAgain=false;
+const hasDrive=()=>gValid()&&/drive\.appdata/.test(G.scope||'');
+function mergeState(L,R){
+  const tm={...(R.deleted||{})};for(const[k,v]of Object.entries(L.deleted||{}))tm[k]=Math.max(tm[k]||0,v);
+  const cut=Date.now()-14*864e5;for(const k in tm)if(tm[k]<cut)delete tm[k];
+  const byId=(a,b)=>{const m=new Map();for(const x of[...(a||[]),...(b||[])]){if(!x||!x.id)continue;const o=m.get(x.id);if(!o||(x.upd||0)>(o.upd||0))m.set(x.id,x)}return[...m.values()].filter(x=>!(tm[x.id]>=(x.upd||0)))};
+  const d0=new Date();d0.setHours(0,0,0,0);
+  const o={...L};
+  if((R.updated||0)>(L.updated||0)){o.label=R.label??L.label;o.playlist=R.playlist??L.playlist}
+  o.tasks=byId(L.tasks,R.tasks).filter(x=>!(x.done&&(x.upd||0)<d0.getTime()));
+  o.events=byId(L.events,R.events);
+  const ss=new Map();for(const x of[...(L.sessions||[]),...(R.sessions||[])])ss.set(x.at+'|'+x.min,x);o.sessions=[...ss.values()].sort((a,b)=>a.at-b.at);
+  o.doneLog={...(R.doneLog||{})};for(const[k,v]of Object.entries(L.doneLog||{}))o.doneLog[k]=Math.max(o.doneLog[k]||0,v);
+  const lm=L.memo||{},rm=R.memo||{};o.memo=((rm.upd||0)>(lm.upd||0)||(!lm.upd&&!rm.upd&&(R.updated||0)>(L.updated||0)))?rm:lm;
+  o.deleted=tm;o.updated=Math.max(L.updated||0,R.updated||0);
+  return o;
 }
-async function remoteLoad(){
-  if(!msReady())return;
+async function gfetch(url,opt={}){
+  const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+G.token}});
+  if(r.status===401){G.token=null;saveG();chips();throw Object.assign(new Error('auth'),{code:'login'})}
+  if(!r.ok){const e=new Error('google '+r.status);e.status=r.status;throw e}
+  return r;
+}
+async function gFind(){
+  if(gFileId)return gFileId;
+  const q=new URLSearchParams({spaces:'appDataFolder',q:`name='${GFILE}'`,fields:'files(id,modifiedTime)',orderBy:'modifiedTime desc'});
+  const j=await(await gfetch(GD+'/files?'+q)).json();gFileId=j.files?.[0]?.id||null;return gFileId;
+}
+async function gRead(){const id=await gFind();if(!id)return null;try{return await(await gfetch(GD+'/files/'+id+'?alt=media',{cache:'no-store'})).json()}catch(e){if(e.status===404){gFileId=null;return null}throw e}}
+async function gWrite(obj){
+  const id=await gFind(),body=JSON.stringify(obj);
+  if(id){await gfetch(GU+'/files/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body});return}
+  const b='wdsk'+Date.now(),mp=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:GFILE,parents:['appDataFolder']})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`;
+  const j=await(await gfetch(GU+'/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:mp})).json();gFileId=j.id;
+}
+let syncAt=0;
+async function syncNow(push){
+  if(!hasDrive())return;
+  if(syncing){syncAgain=syncAgain||push;return}
+  syncing=true;
   try{
-    const meta=await graph(DATA_URL+'?select=@microsoft.graph.downloadUrl');
-    const r=await fetch(meta['@microsoft.graph.downloadUrl'],{cache:'no-store'});
-    const v=await r.json();
-    if(v&&typeof v==='object'&&(v.updated||0)>(S.updated||0)){S={...S,...v};rollDay();renderAll()}
-    remoteLoaded=true;
-    if((S.updated||0)>(v?.updated||0))remoteSave();
-  }catch(e){
-    if(e.status===404){remoteLoaded=true;remoteSave()}
-    else if(e.code==='login'){chips()}
-  }
-  if(remoteLoaded)$('saveNote').textContent='OneDriveに保存し、ほかの端末と共有しています。';
+    const R=await gRead();
+    const before=JSON.stringify(S);
+    if(R&&typeof R==='object'){S=mergeState(S,R);rollDay()}
+    try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+    if(push||!R||JSON.stringify(S)!==JSON.stringify(R))await gWrite(S);
+    remoteLoaded=true;syncAt=Date.now();
+    if(JSON.stringify(S)!==before)renderAll();
+    $('saveNote').textContent='Googleドライブで、Mac・iPhone・iPadと同期しています。';
+  }catch(e){$('saveNote').textContent=e.code==='login'?'Googleの接続が切れたため同期を止めています（右上から再接続できます）。この端末には保存されています。':'同期できませんでした。この端末には保存されています。'}
+  syncing=false;chips();
+  if(syncAgain){syncAgain=false;syncNow(true)}
 }
+function remoteSave(){if(!hasDrive())return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(true),1500)}
+async function remoteLoad(){await syncNow(false)}
 
 /* ---- Google カレンダー（ログインはリダイレクト方式。トークンは約1時間有効） ---- */
 const GK='workdesk.g';
@@ -678,13 +708,13 @@ const saveG=()=>{try{localStorage.setItem(GK,JSON.stringify(G))}catch(e){}};
 function gTakeRedirect(){
   const h=new URLSearchParams(location.hash.slice(1));
   if(h.get('state')!=='workdesk-g')return;
-  if(h.get('access_token')){G={token:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000-60000,used:true};saveG()}
+  if(h.get('access_token')){G={token:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000-60000,used:true,scope:h.get('scope')||''};saveG()}
   else if(h.get('error')){G.token=null;G.needLogin=true;saveG()}
   history.replaceState(null,'',location.pathname+location.search);
 }
 function gAuth(silent){
   if(!CFG.googleClientId)return toast('GoogleのクライアントIDが未設定です（config.js）');
-  const p=new URLSearchParams({client_id:CFG.googleClientId,redirect_uri:APP_URL,response_type:'token',scope:'https://www.googleapis.com/auth/calendar.readonly',include_granted_scopes:'true',state:'workdesk-g'});
+  const p=new URLSearchParams({client_id:CFG.googleClientId,redirect_uri:APP_URL,response_type:'token',scope:'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata',include_granted_scopes:'true',state:'workdesk-g'});
   if(silent)p.set('prompt','none');
   location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p;
 }
@@ -717,16 +747,18 @@ function setChip(id,state,txt){const c=$(id);c.classList.toggle('on',state==='on
 function chips(){
   setChip('xlChip',SH.ok?'on':'off',SH.ok?'Excel同期中':(msReady()?'Excel接続中…':'Excel未接続'));
   setChip('calChip',gValid()?'on':'off',gValid()?'カレンダー連携中':(G.used?'カレンダー再接続':'カレンダー未接続'));
+  setChip('syncChip',hasDrive()&&remoteLoaded?'on':'off',hasDrive()?(remoteLoaded?'端末間で同期中':'同期中…'):(gValid()?'同期を有効にする':'同期オフ'));
   $('msStat').textContent=msReady()?(msAcct.username||'ログイン中'):'未接続';
   $('msBtn').textContent=msReady()?'ログアウト':'ログイン';
-  $('gStat').textContent=gValid()?'接続中':(G.used?'期限切れ（約1時間ごとに再接続が必要）':'未接続');
+  $('gStat').textContent=gValid()?(hasDrive()?'接続中（カレンダー・端末間の同期）':'接続中（同期を使うには一度ログインし直してください）'):(G.used?'期限切れ（約1時間ごとに再接続が必要）':'未接続');
   $('gBtn').textContent=gValid()?'切断':'ログイン';
   $('xlStat').textContent=XL.name||'未選択';
-  const noMs=!CFG.msClientId;$('xlChip').hidden=noMs;$('msNote').hidden=noMs;for(const id of ['msRow','xlRow'])$(id).hidden=noMs;
+  const noMs=!CFG.msClientId;$('xlChip').hidden=noMs;for(const id of ['msRow','xlRow'])$(id).hidden=noMs;
   const miss=[!CFG.googleClientId&&'GoogleのクライアントID'].filter(Boolean);
   $('cfgNote').textContent=miss.length?`config.js に ${miss.join('と')} がまだ入っていません。`:'';
 }
 $('xlChip').onclick=()=>{if(SH.ok){refreshSheet(true);toast('Excelを読み直しています')}else if(!msReady())msLogin();else refreshSheet(true)};
+$('syncChip').onclick=()=>{if(hasDrive()){syncNow(true);toast('同期しています')}else gAuth(false)};
 $('calChip').onclick=()=>{if(gValid()){loadCal();toast('予定を読み直しました')}else gAuth(false)};
 $('msBtn').onclick=()=>{if(msReady()){const a=msAcct;msAcct=null;MS.logoutRedirect({account:a,postLogoutRedirectUri:APP_URL})}else msLogin()};
 $('gBtn').onclick=()=>{if(gValid()){G={};saveG();calEvents=null;chips();renderAll()}else gAuth(false)};
@@ -764,16 +796,23 @@ $('mNotify').onclick=async()=>{
 };
 function notifyDone(min){try{if('Notification' in window&&Notification.permission==='granted'&&document.visibilityState!=='visible'&&navigator.serviceWorker){navigator.serviceWorker.ready.then(r=>r.showNotification('仕事デスク',{body:min+'分の集中が終わりました',icon:'icons/icon-192.png'}))}}catch(e){}}
 
+function maybeSilent(){
+  if(gValid()||!G.used||G.needLogin||!CFG.googleClientId)return false;
+  const t=+localStorage.getItem('workdesk.gtry')||0;if(Date.now()-t<20*60*1000)return false;
+  try{localStorage.setItem('workdesk.gtry',String(Date.now()))}catch(e){}
+  if(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))return false;
+  gAuth(true);return true;
+}
 /* ---- 起動 ---- */
 (async()=>{
   gTakeRedirect();
   await msInit();
   chips();
-  if(!msReady())$('saveNote').textContent=CFG.msClientId?'この端末に保存しています。設定からMicrosoftにログインすると、ほかの端末と共有できます。':'データはこの端末に保存しています。別の端末へは「設定」のバックアップで移せます。';
+  if(!hasDrive())$('saveNote').textContent='この端末に保存しています。右上の「同期」からGoogleにログインすると、Mac・iPhone・iPadで同期できます。';
   await Promise.all([startSheet(),remoteLoad(),loadCal()]);
-  if(!gValid()&&G.used&&!G.needLogin&&!sessionStorage.getItem('workdesk.gtry')){sessionStorage.setItem('workdesk.gtry','1');gAuth(true);return}
-  setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-calAt>10*60*1000)loadCal()},60*1000);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(wantWake&&!wl)lock();if(Date.now()-calAt>10*60*1000)loadCal();remoteLoad()}});
+  if(maybeSilent())return;
+  setInterval(()=>{if(document.visibilityState!=='visible')return;if(Date.now()-calAt>10*60*1000)loadCal();if(Date.now()-syncAt>60*1000)syncNow(false)},30*1000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(wantWake&&!wl)lock();if(maybeSilent())return;if(Date.now()-calAt>10*60*1000)loadCal();syncNow(false)}});
 })();
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
